@@ -86,6 +86,8 @@ export class LiveFace {
   private segments: Segment[] = [];
   private pulses: Pulse[] = [];
   private readonly compositor = new Compositor();
+  /** 쉬는 얼굴. 걸린 표정이 없을 때 무표정 대신 이리로 돌아온다. */
+  private rest: Weights | null = null;
   private lastT: number | null = null;
   private nextBlink = 0;
   private blinkAt = -10;
@@ -97,6 +99,14 @@ export class LiveFace {
 
   addGesture(gesture: Gesture): void {
     this.gestures.push(gesture);
+  }
+
+  /**
+   * 쉬는 얼굴을 바꾼다. 말하는 표정이나 듣는 반응이 걸려 있는 동안은 그쪽을 그대로 쓰고,
+   * 그것이 끝나면 무표정 대신 이 얼굴로 돌아온다. null 이면 무표정으로 돌아온다.
+   */
+  setRest(weights: Weights | null): void {
+    this.rest = weights;
   }
 
   /**
@@ -195,7 +205,8 @@ export class LiveFace {
       if (first.until > now) held = first.weights;
       else this.holds.shift();
     }
-    let target = cue?.weights ?? null;
+    // 걸린 표정이 있으면 그 판단을 그대로 쓴다(맥락은 이미 그 판단에 들어 있다). 없으면 쉬는 얼굴이다.
+    let target = cue?.weights ?? this.rest;
     if (held) {
       target = { ...(target ?? zeroWeights()) };
       for (const [key, value] of Object.entries(held)) target[key] = Math.max(target[key] ?? 0, value);
@@ -210,7 +221,8 @@ export class LiveFace {
       pulses: this.pulses,
       turn: this.turn,
       target,
-      targetSince: cue?.t ?? 0,
+      // 쉬는 얼굴에는 시작할 때의 강조를 주지 않는다
+      targetSince: cue?.t ?? Number.NEGATIVE_INFINITY,
       gestures: this.gestures,
       mouth,
       blink: bell((now - this.blinkAt) / BLINK_DURATION),
@@ -225,6 +237,11 @@ export interface DirectorOptions {
   clock: () => number;
   /** 듣는 반응을 낼지. 끄면 AI 가 말하는 표정만 낸다. */
   reactToUser?: boolean;
+  /**
+   * 쉬는 얼굴도 판단할지(기본 켜짐). 켜면 AI 가 응답을 다 말할 때마다 지금까지의 대화로 쉬는 얼굴을 한 번 더 묻고,
+   * 말과 말 사이에 무표정 대신 그 얼굴로 돌아온다. 응답마다 판단이 한 번 늘어난다.
+   */
+  restingFace?: boolean;
   /** 처음에 쓸 말 빠르기(글자당 초, 공백 제외). 응답이 끝날 때마다 실제 값으로 고쳐 나간다. */
   secondsPerChar?: number;
   onStats?: (stats: DirectorStats) => void;
@@ -255,6 +272,8 @@ const pauseAfter = (text: string): number =>
 
 /** 판단에 참고로 넘기는 직전 대화의 대사 수(사용자와 AI 의 말을 합쳐서) */
 const CONTEXT_TURNS = 4;
+/** 쉬는 얼굴을 물을 때 넘기는 대사 수. 대화의 분위기를 보므로 조금 더 넘긴다(가장 최근 대사 포함). */
+const REST_TURNS = 6;
 /** 같은 응답 안에서 바로 앞에 한 말을 몇 절까지 함께 넘길지 */
 const CONTEXT_CLAUSES = 2;
 /** 대사 하나가 너무 길면 뒤쪽만 넘긴다(글자 수) */
@@ -345,6 +364,8 @@ export class LiveDirector {
   private firstDelays: number[] = [];
   /** 사용자 말 판단은 최신 것만 쓴다 */
   private reactSeq = 0;
+  /** 쉬는 얼굴 판단도 최신 것만 쓴다 */
+  private restSeq = 0;
   private side: 'L' | 'R' = 'L';
   /**
    * 지금 캐릭터의 몸 명세(리그의 body). AI 가 말하는 구간의 판단에 그 몸이 할 수 있는 움직임을 함께 묻는다.
@@ -446,6 +467,32 @@ export class LiveDirector {
     }
     this.rememberAssistant(response.clauses);
     this.response = null;
+    this.judgeRest();
+  }
+
+  /** 지금까지의 대화로 쉬는 얼굴을 묻고, 답이 오면 바꾼다. 더 새로운 판단이 있으면 버린다. */
+  private judgeRest(): void {
+    if (this.options.restingFace === false) return;
+    const lines = this.history.filter((h) => h.text).slice(-REST_TURNS);
+    const last = lines.pop();
+    if (!last) return;
+    const seq = ++this.restSeq;
+    void this.options
+      .judge({
+        speaker: last.who,
+        scene: 'resting',
+        context: lines.map((h) => `${h.who}: ${clip(h.text)}`).join('\n'),
+        current: clip(last.text),
+        body: this.body ?? undefined,
+      })
+      .then((judgment) => {
+        if (seq !== this.restSeq) return;
+        // 쉬는 얼굴은 감정만 담는다. 일부러 하는 움직임은 묻지 않으므로, 답에 섞여 와도 버린다.
+        const weights = targetWeights(judgment, this.nextSide());
+        for (const key of COMMAND_KEYS) weights[key] = 0;
+        this.face.setRest(weights);
+      })
+      .catch(() => undefined);
   }
 
   /** 사용자가 끼어들어 AI 음성이 끊겼다. */

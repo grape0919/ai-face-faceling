@@ -43,6 +43,11 @@ export interface AnalyzerInput {
    * 없거나 'choices' 면 부위마다 선택지에서 동작을 고른다.
    */
   mode?: 'choices' | 'channels';
+  /**
+   * 'resting' 이면 말하는 구간이 아니라, 아무도 말하지 않을 때 AI 가 짓는 쉬는 얼굴을 묻는다.
+   * context 는 지금까지의 대화, current 는 가장 최근 대사다. 늘 부위별 선택지로 묻는다(mode 는 무시한다).
+   */
+  scene?: 'resting';
 }
 
 export interface Analyzer {

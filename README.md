@@ -13,10 +13,11 @@ Faceling is an expression engine for voice AI. It reads the **text** of the conv
 - **Speaking face.** As the AI's reply streams in, it is split into clauses and judged one by one, and each expression is timed to the moment that clause is heard.
 - **Listening face.** It reacts while the user is still talking. It does not mirror the user; it reacts the way a caring listener would.
 - **Context aware.** The same "I see." becomes a smile after good news and a concerned look after sad news. A short "Really?" takes its feeling from what comes right after it.
+- **A resting face that follows the mood.** Between lines the face does not snap back to blank. After each reply the judgment model is asked once more what the AI's resting face should be given the conversation so far, so it rests with a worried look after sad news and a warm one after good news. Turn it off with `restingFace: false` on `LiveDirector`.
 - **Per-part judgment.** For six parts of the face — brows, eyes, gaze, cheeks and nose, mouth, head — the judgment model picks an action directly. Plain, factual lines leave the face at rest.
 - **Any face.** The output is ARKit 52 values, so it fits any renderer. Three code-drawn faces are included (the Faceling face from the logo, a robot and a dog), and VRM models work too.
 - **Not only faces.** Under the ARKit values sits a body-independent expression frame. A faceless workbench robot arm is included: from the very same judgment it slumps when it is sorry, perks up when it is glad, flinches when surprised and tilts its wrist when puzzled.
-- **Lightweight.** No server-side video. Each clause costs one API call of about 0.2–0.3 s.
+- **Lightweight.** No server-side video. Each clause costs one API call of about 0.2–0.3 s, plus one call per reply for the resting face.
 
 ## See it move
 

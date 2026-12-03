@@ -61,6 +61,20 @@ describe('Decisions 판단 분석기', () => {
     expect(judgment.regions.mouth![second]).toBeGreaterThan(0);
   });
 
+  it('쉬는 얼굴은 쉬는 장면으로 묻고, 순간 동작(윙크·끄덕임)은 선택지에서 뺀다', async () => {
+    const sent = fakeDecisions();
+    await createDecisionsAnalyzer({ apiKey: 'test' }).analyze({ speaker: 'assistant', scene: 'resting', context: 'user: 해고됐어요.', current: '힘내세요.', mode: 'channels' });
+
+    expect(sent[0]!.input).toContain('"role":"resting"');
+    const eyes = sent[0]!.questions.find((q) => q.name === 'eyes')!;
+    expect(eyes.instructions).toContain('resting quietly');
+    expect(eyes.choices!.map((c) => c.value)).not.toContain('wink');
+    const head = sent[0]!.questions.find((q) => q.name === 'head')!;
+    expect(head.choices!.map((c) => c.value)).not.toContain('nod');
+    // 채널 방식이어도 쉬는 얼굴은 부위별 선택지로 묻는다
+    expect(sent[0]!.questions.some((q) => q.name === 'intensity')).toBe(true);
+  });
+
   it('요청이 실패하면 상태 코드를 담아 알린다', async () => {
     vi.stubGlobal('fetch', async () => new Response('no', { status: 401 }));
     await expect(createDecisionsAnalyzer({ apiKey: 'test' }).analyze({ speaker: 'user', context: '', current: '안녕' })).rejects.toThrow('401');
