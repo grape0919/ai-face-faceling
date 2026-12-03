@@ -8,8 +8,8 @@ import { restProbs } from '@redbridge/faceling-core/regions';
  */
 export type Recordings = Record<string, Judgment>;
 
-/** 같은 몸, 같은 화자끼리 묶는 앞머리 */
-const group = (input: AnalyzerInput): string => `${input.body?.name ?? ''}|${input.speaker}|`;
+/** 같은 몸, 같은 화자끼리 묶는 앞머리. 쉬는 얼굴은 화자 대신 'resting' 으로 따로 묶는다. */
+const group = (input: AnalyzerInput): string => `${input.body?.name ?? ''}|${input.scene ?? input.speaker}|`;
 
 /** 판단 하나를 찾는 열쇠: 몸, 화자, 판단 대상 구간 */
 export const recordKey = (input: AnalyzerInput): string => group(input) + input.current.trim();

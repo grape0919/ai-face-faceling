@@ -45,6 +45,7 @@ export function createLlmAnalyzer(): Analyzer {
   const prompts = {
     speaking: { system: systemFor('speaking'), format: zodOutputFormat(schemaFor('speaking')) },
     listening: { system: systemFor('listening'), format: zodOutputFormat(schemaFor('listening')) },
+    resting: { system: systemFor('resting'), format: zodOutputFormat(schemaFor('resting')) },
   };
 
   return {

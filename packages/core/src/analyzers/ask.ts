@@ -73,8 +73,8 @@ export function createQuestionAnalyzer(name: string, version: string, ask: Ask):
     version,
     async analyze(input: AnalyzerInput): Promise<Judgment> {
       const state = toFaceState(input);
-      // 부위별 수치 판단: 그 몸의 채널마다 세기와 유지 시간을 묻는다
-      if (input.mode === 'channels' && input.body?.channels?.length) {
+      // 부위별 수치 판단: 그 몸의 채널마다 세기와 유지 시간을 묻는다. 쉬는 얼굴은 늘 선택지로 묻는다.
+      if (input.mode === 'channels' && state.role !== 'resting' && input.body?.channels?.length) {
         const body = input.body;
         const key = `channels:${state.role}:${body.name}`;
         let channelSet = channelSets.get(key);

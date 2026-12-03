@@ -13,7 +13,7 @@ export interface Variant {
 }
 
 /** 끄덕임, 가로젓기, 윙크는 유지되는 자세가 아니라 순간 동작으로 처리한다. */
-const TRANSIENT = new Set(['head.nod', 'head.shake', 'eyes.wink']);
+export const TRANSIENT = new Set(['head.nod', 'head.shake', 'eyes.wink']);
 
 export const VARIANTS: Variant[] = REGION_KEYS.flatMap((region) => {
   const spec = regionSpec(region);

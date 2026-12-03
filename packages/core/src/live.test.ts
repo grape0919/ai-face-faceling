@@ -240,4 +240,43 @@ describe('LiveDirector', () => {
     expect(frame.shapes.mouthSmileLeft ?? 0).toBeGreaterThan(0.3);
     expect(frame.debug.turn).toBe('speaking');
   });
+
+  it('응답이 끝나면 대화 전체로 쉬는 얼굴을 묻고, 말이 끝난 뒤 무표정 대신 그 얼굴로 돌아온다', async () => {
+    // 말하는 동안은 미소, 쉬는 얼굴은 걱정(안쪽 눈썹 올림)이라고 답한다
+    const h = harness(0.05, (input) => (input.scene === 'resting' ? j({ brows: 'inner_up' }, 0.5) : j({ mouth: 'smile' })));
+    h.director.userTranscript('저 오늘 회사에서 해고됐어요.');
+    h.director.assistantStarted();
+    h.director.assistantText('그래도 힘내세요!');
+    h.director.assistantTextDone();
+    h.director.assistantAudioStarted();
+    await h.advance(1.5);
+    h.director.assistantAudioStopped();
+
+    const rest = h.asked.find((a) => a.scene === 'resting');
+    expect(rest).toMatchObject({ speaker: 'assistant', current: '그래도 힘내세요!', context: 'user: 저 오늘 회사에서 해고됐어요.' });
+
+    await h.advance(1.6);
+    let frame = h.face.update(1.6, null);
+    for (let t = 1.6; t <= 6; t += 1 / 60) frame = h.face.update(t, null);
+    // 말하는 표정(미소)은 사라지고 쉬는 얼굴(걱정)이 남는다
+    expect(frame.expression.weights['mouth.smile'] ?? 0).toBeLessThan(0.05);
+    expect(frame.expression.weights['brows.inner_up'] ?? 0).toBeGreaterThan(0.5);
+  });
+
+  it('쉬는 얼굴 판단을 끄면 묻지 않는다', async () => {
+    let now = 0;
+    const asked: AnalyzerInput[] = [];
+    const director = new LiveDirector(new LiveFace(), {
+      clock: () => now,
+      restingFace: false,
+      judge: async (input) => (asked.push(input), j({})),
+    });
+    director.assistantStarted();
+    director.assistantText('안녕하세요!');
+    director.assistantTextDone();
+    director.assistantAudioStarted();
+    now = 2;
+    director.assistantAudioStopped();
+    expect(asked.some((a) => a.scene === 'resting')).toBe(false);
+  });
 });
